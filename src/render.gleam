@@ -37,6 +37,10 @@ pub fn set_speed(rate: Float) -> Nil
 @external(javascript, "./canvas.mjs", "resetClock")
 pub fn reset_clock() -> Nil
 
+/// Jump the clock to the end of the current drawing, so every path is visible.
+@external(javascript, "./canvas.mjs", "finishClock")
+pub fn finish_clock() -> Nil
+
 pub fn render_path(path: Path, color: String) -> RenderPath {
   case path.shape {
     Line(a, b) ->

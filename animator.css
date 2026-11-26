@@ -166,6 +166,97 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
    code column is hidden. */
 .app.code-hidden .output { padding-top: 48px; }
 
+/* An evaluation error, laid over the canvas. The canvas itself stays in the
+   page so the animation can resume as soon as the code is valid again. */
+.output.error {
+  position: absolute;
+  z-index: 5;
+  top: 16px;
+  right: 16px;
+  left: 16px;
+  bottom: 248px;
+  align-self: auto;
+  width: auto;
+  height: auto;
+  background: rgba(10, 10, 20, 0.92);
+  color: #ffb4a8;
+  border: 1px solid #8a4a4a;
+  border-radius: 4px;
+}
+
+/* Shape and speed, over the bottom of the canvas. Shape is the integer passed
+   to draw. Speed 0 pauses, negative plays backward, positive plays forward. */
+.playback {
+  position: absolute;
+  z-index: 6;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(16, 16, 32, 0.88);
+  border: 1px solid #3a3a5e;
+  border-radius: 4px;
+}
+.playback-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.playback-label,
+.playback-readout {
+  font-family: monospace;
+  font-size: 12px;
+  color: #e8d8b0;
+}
+.playback-label { width: 5.2em; }
+.playback-readout { width: 8em; text-align: right; }
+.button-row { flex-wrap: wrap; }
+.text-btn {
+  background: #0d0d1a;
+  color: #e8d8b0;
+  border: 1px solid #4a4a8a;
+  border-radius: 4px;
+  padding: 4px 10px;
+  font-family: monospace;
+  font-size: 12px;
+  cursor: pointer;
+}
+.text-btn.active,
+.text-btn:hover { border-color: #e8d8b0; background: #2a2a48; }
+.color-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: #e8d8b0;
+  font-family: monospace;
+  font-size: 12px;
+}
+.color-input {
+  width: 36px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid #4a4a8a;
+  background: transparent;
+  cursor: pointer;
+}
+.shape-slider,
+.speed-slider { flex: 1; accent-color: #e8d8b0; }
+.drawing-select {
+  flex: 1;
+  min-width: 0;
+  background: #0d0d1a;
+  color: #e8d8b0;
+  border: 1px solid #4a4a8a;
+  border-radius: 4px;
+  padding: 4px 8px;
+  font-family: monospace;
+  font-size: 12px;
+}
+
 /* Button that reveals the code column again when it is hidden. */
 .reveal-code {
   position: absolute;
@@ -179,5 +270,22 @@ html, body { width: 100%; height: 100%; overflow: hidden; }
 .canvas {
   width: min(100cqw, 100cqh);
   height: min(100cqw, 100cqh);
+}
+.canvas.drawable {
+  cursor: crosshair;
+  touch-action: none;
+}
+.draw-hint {
+  position: absolute;
+  z-index: 4;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  margin: 0;
+  text-align: center;
+  pointer-events: none;
+  color: #e8d8b0;
+  font-family: monospace;
+  font-size: 13px;
 }
 

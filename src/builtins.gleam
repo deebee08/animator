@@ -35,6 +35,7 @@ fn builtins() -> Bindings {
   dict.from_list([
     builtin("random", 2, builtin_random),
     builtin("abs", 1, builtin_abs),
+    builtin("kaleidoscope", 2, builtin_kaleidoscope),
     builtin("==", 2, builtin_eq),
     builtin("!=", 2, builtin_not_eq),
     // The parser only calls these once it has evaluated the left side to decide
@@ -217,6 +218,192 @@ fn builtin_random(args: List(Value)) -> Result(Value, EvalError) {
           ))
       }
     _ -> expects("random", "two ints")
+  }
+}
+
+// Copy a list of paths around the origin, like a paper snowflake. copies is at
+// least 1 and at most 24. Each slice is the paths and their left-right mirror,
+// rotated by i/copies of a full turn. Times shift so the slices appear one
+// after another.
+fn builtin_kaleidoscope(args: List(Value)) -> Result(Value, EvalError) {
+  case args {
+    [VList(paths), VInt(copies)] -> {
+      let copies = case copies < 1 {
+        True -> 1
+        False ->
+          case copies > 24 {
+            True -> 24
+            False -> copies
+          }
+      }
+      limits.charge(list.length(paths) * copies * 2)
+      use slices <- result.try(kaleido_slices(paths, copies, 0, []))
+      Ok(VList(list.flatten(list.reverse(slices))))
+    }
+    _ -> expects("kaleidoscope", "a list of paths and an int")
+  }
+}
+
+fn kaleido_slices(
+  paths: List(Value),
+  copies: Int,
+  index: Int,
+  acc: List(List(Value)),
+) -> Result(List(List(Value)), EvalError) {
+  case index == copies {
+    True -> Ok(acc)
+    False -> {
+      let angle =
+        int.to_float(index) /. int.to_float(copies) *. 6.283185307179586
+      let shift = index * slice_span(paths)
+      use rotated <- result.try(rotate_paths(paths, angle, shift, []))
+      use mirrored <- result.try(mirror_paths(paths))
+      use mirrored <- result.try(rotate_paths(mirrored, angle, shift, []))
+      kaleido_slices(paths, copies, index + 1, [
+        list.reverse(mirrored),
+        list.reverse(rotated),
+        ..acc
+      ])
+    }
+  }
+}
+
+// How long one slice takes, from time 0 to the latest end, so the next slice
+// starts when this one has finished. Instant paths (end 0) share a time, which
+// is what makes a stroke show every copy while it is being drawn.
+fn slice_span(paths: List(Value)) -> Int {
+  list.fold(paths, 0, fn(span, path) {
+    case path {
+      VData("Path", [_, _, VInt(end), _]) ->
+        case end > span {
+          True -> end
+          False -> span
+        }
+      _ -> span
+    }
+  })
+}
+
+fn rotate_paths(
+  paths: List(Value),
+  angle: Float,
+  shift: Int,
+  acc: List(Value),
+) -> Result(List(Value), EvalError) {
+  case paths {
+    [] -> Ok(acc)
+    [path, ..rest] -> {
+      use rotated <- result.try(rotate_path(path, angle, shift))
+      rotate_paths(rest, angle, shift, [rotated, ..acc])
+    }
+  }
+}
+
+fn rotate_path(
+  path: Value,
+  angle: Float,
+  shift: Int,
+) -> Result(Value, EvalError) {
+  case path {
+    VData("Path", [shape, VInt(start), VInt(end), thickness]) -> {
+      use shape <- result.try(rotate_shape(shape, angle))
+      Ok(VData("Path", [
+        shape,
+        VInt(start + shift),
+        VInt(end + shift),
+        thickness,
+      ]))
+    }
+    _ -> Error(TypeError("kaleidoscope expects a list of paths"))
+  }
+}
+
+fn rotate_shape(shape: Value, angle: Float) -> Result(Value, EvalError) {
+  case shape {
+    VData("Line", [start, end]) -> {
+      use start <- result.try(rotate_point(start, angle))
+      use end <- result.try(rotate_point(end, angle))
+      Ok(VData("Line", [start, end]))
+    }
+    _ -> Error(TypeError("kaleidoscope can rotate lines"))
+  }
+}
+
+// Reflect a line across the vertical axis through the origin, so a stroke
+// gains the left-right symmetry of a snowflake before it is rotated.
+fn mirror_paths(paths: List(Value)) -> Result(List(Value), EvalError) {
+  list.try_map(paths, mirror_path)
+}
+
+fn mirror_path(path: Value) -> Result(Value, EvalError) {
+  case path {
+    VData("Path", [shape, start, end, thickness]) -> {
+      use shape <- result.try(mirror_shape(shape))
+      Ok(VData("Path", [shape, start, end, thickness]))
+    }
+    _ -> Error(TypeError("kaleidoscope expects a list of paths"))
+  }
+}
+
+fn mirror_shape(shape: Value) -> Result(Value, EvalError) {
+  case shape {
+    VData("Line", [start, end]) -> {
+      use start <- result.try(mirror_point(start))
+      use end <- result.try(mirror_point(end))
+      Ok(VData("Line", [start, end]))
+    }
+    _ -> Error(TypeError("kaleidoscope can rotate lines"))
+  }
+}
+
+fn mirror_point(point: Value) -> Result(Value, EvalError) {
+  case point {
+    VData("Point", [VInt(x), VInt(y)]) ->
+      Ok(VData("Point", [VInt(-x), VInt(y)]))
+    _ -> Error(TypeError("kaleidoscope expects points"))
+  }
+}
+
+fn rotate_point(point: Value, angle: Float) -> Result(Value, EvalError) {
+  case point {
+    VData("Point", [VInt(x), VInt(y)]) -> {
+      let c = cos(angle)
+      let s = sin(angle)
+      let xf = int.to_float(x)
+      let yf = int.to_float(y)
+      Ok(VData("Point", [
+        VInt(float.round(xf *. c -. yf *. s)),
+        VInt(float.round(xf *. s +. yf *. c)),
+      ]))
+    }
+    _ -> Error(TypeError("kaleidoscope expects points"))
+  }
+}
+
+fn sin(x: Float) -> Float {
+  let x = wrap_pi(x)
+  let x2 = x *. x
+  let x3 = x2 *. x
+  let x5 = x3 *. x2
+  let x7 = x5 *. x2
+  let x9 = x7 *. x2
+  x -. x3 /. 6.0 +. x5 /. 120.0 -. x7 /. 5040.0 +. x9 /. 362880.0
+}
+
+fn cos(x: Float) -> Float {
+  sin(x +. 1.5707963267948966)
+}
+
+fn wrap_pi(x: Float) -> Float {
+  let pi = 3.141592653589793
+  let tau = pi *. 2.0
+  case float.modulo(x, tau) {
+    Ok(wrapped) ->
+      case wrapped >. pi {
+        True -> wrapped -. tau
+        False -> wrapped
+      }
+    Error(_) -> x
   }
 }
 

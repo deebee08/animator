@@ -5,7 +5,7 @@ pub const all = [
   #(
     "fan",
     "fn draw(shape_slider: Int) -> List(Path) {
-  fan(30, Point(-200, -200))
+  fan(4 + shape_slider / 2, Point(-200, -200))
 }
 
 fn fan(n: Int, start: Point) -> List(Path) {
@@ -90,6 +90,19 @@ fn branch(p: Point, d: Point, level: Int, depth: Int) -> List(Path) {
       ]
     }
   }
+}
+",
+  ),
+  #(
+    "kaleidoscope",
+    "fn draw(shape_slider: Int) -> List(Path) {
+  let copies = 1 + shape_slider / 8
+  kaleidoscope(sketch(), copies)
+}
+
+fn sketch() -> List(Path) {
+  [
+  ]
 }
 ",
   ),

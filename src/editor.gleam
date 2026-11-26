@@ -23,6 +23,14 @@ pub fn mount(text: String, on_change: fn(String) -> msg) -> Effect(msg) {
   effect.from(fn(dispatch) { do_mount(text, fn(t) { dispatch(on_change(t)) }) })
 }
 
+@external(javascript, "./editor_ffi.mjs", "setEditorText")
+fn do_set_text(text: String) -> Nil
+
+/// Replace the editor text without reporting a keystroke.
+pub fn set_text(text: String) -> Effect(msg) {
+  effect.from(fn(_dispatch) { do_set_text(text) })
+}
+
 // ── View ──────────────────────────────────────────────────────────────────────
 
 /// The code panel that sits beside the drawing: the live editor and a reference
@@ -80,6 +88,10 @@ fn functions() -> List(RefEntry) {
       "a point on the canvas: (0, 0) is the center, x and y run from -500 to 500, and y grows downward",
     ),
     RefEntry("Line(start: Point, end: Point)", "a straight-line shape"),
+    RefEntry(
+      "kaleidoscope(paths, copies: Int) -> List(Path)",
+      "mirrors a list of paths and copies that pair around the center. Draw on the canvas while Kaleido is open; Lines chooses how many copies",
+    ),
     RefEntry(
       "Path(shape, start: Int, end: Int, thickness: Int)",
       "draws a shape between times `start` and `end`, in 1/10 s (end <= start draws it instantly)",

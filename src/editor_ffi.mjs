@@ -14,6 +14,8 @@
 
 let cmView = null; // the live EditorView, or null when no editor is mounted
 let cmOnChange = null; // Gleam callback: receives the document text on every edit
+let applyingEditorText = false; // a stroke write should not count as typing
+let pendingEditorText = null; // text that arrived before CodeMirror finished loading
 let cmModulePromise = null; // cached import of the CodeMirror bundle
 let cmObserver = null; // watches the page for a replaced mount node (see reattachEditor)
 
@@ -98,7 +100,7 @@ function loadCodeMirror() {
 
     function create(parent, doc, onChange) {
       const updateListener = view.EditorView.updateListener.of((u) => {
-        if (u.docChanged) onChange(u.state.doc.toString());
+        if (u.docChanged && !applyingEditorText) onChange(u.state.doc.toString());
       });
       const startState = state.EditorState.create({
         doc,
@@ -160,7 +162,29 @@ function reattachEditor() {
   if (document.activeElement === document.body) cmView.focus();
 }
 
+function applyEditorText(text) {
+  if (!cmView) {
+    pendingEditorText = text;
+    return;
+  }
+  const current = cmView.state.doc.toString();
+  if (current === text) return;
+  applyingEditorText = true;
+  cmView.dispatch({
+    changes: { from: 0, to: cmView.state.doc.length, insert: text },
+  });
+  applyingEditorText = false;
+}
+
+// Replace the editor text without treating it as a keystroke. Drawing a stroke
+// writes the new lines into sketch(), and that write must not loop back through
+// the change callback.
+export function setEditorText(text) {
+  applyEditorText(text);
+}
+
 export function mountEditor(initialText, onChange) {
+  pendingEditorText = null;
   // Tear down any editor from a previous drawing first, so mounting is
   // self-contained: switching drawings just calls this again.
   if (cmView) {
@@ -184,6 +208,11 @@ export function mountEditor(initialText, onChange) {
         cmView = CM.create(el, initialText, (t) => {
           if (cmOnChange) cmOnChange(t);
         });
+        if (pendingEditorText !== null) {
+          const text = pendingEditorText;
+          pendingEditorText = null;
+          applyEditorText(text);
+        }
       })
       .catch((e) => console.error("CodeMirror failed to load:", e));
   });

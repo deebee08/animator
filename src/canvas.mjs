@@ -75,6 +75,12 @@ export function resetClock() {
   clock = 0;
 }
 
+// Show a drawing that has already finished, so a stroke just added stays on
+// screen instead of waiting for the clock to catch its copies.
+export function finishClock() {
+  if (drawing && drawing.endClock !== Infinity) clock = drawing.endClock;
+}
+
 function frame(ts) {
   // Cap dt so a backgrounded/paused tab can't jump the clock far ahead.
   const dt = Math.min((ts - lastTs) / 1000, 0.1);
