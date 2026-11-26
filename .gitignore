@@ -1,0 +1,8 @@
+# Compiled Gleam output
+build/
+
+# Local dev server logs
+.server_logs/
+
+# Downloaded assignment bundle
+*.zip
